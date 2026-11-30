@@ -36,7 +36,7 @@ def warnings(cfg, providers):
             elif not provider['cpa']:
                 alternatives = sorted(n for n, p in providers.items() if p['enabled'] and p['cpa'] and p['driver'] == provider['driver'])
                 if alternatives: result.append('WARNING: %s: non-CPA instance %s; CPA available: %s' % (role, name, ', '.join(alternatives)))
-    return result
+    return list(dict.fromkeys(result))
 
 
 def recommend(providers, driver):
