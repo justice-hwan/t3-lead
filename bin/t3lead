@@ -27,6 +27,9 @@
   t3lead cpa-setup [--key-file PATH] [--url URL] [--skip]  optional CPA key setup
   t3lead quota                         Claude quota evidence and status (0/10/20)
   t3lead verifier-capacity             Claude verifier capacity (0 available, 10 full, 2 unknown)
+  t3lead providers                     discover local T3 provider instances
+  t3lead models check                  warn about unknown or disabled instances
+  t3lead models set ROLE INSTANCE MODEL [MODEL ...] [--force]  set role (multiple models for gpt_lanes)
   t3lead models                        provider instance / model per role, from config.json (or defaults);
                                        one block per configured remote computer
   t3lead remotes                       remote computers (T3 linked environments) from config.json
@@ -40,7 +43,7 @@
 import json, os, secrets, sqlite3, subprocess, sys, time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
-import t3lead_config, t3lead_heavy, t3lead_quota
+import t3lead_config, t3lead_heavy, t3lead_quota, t3lead_providers
 
 try:
     CFG = t3lead_config.load()
@@ -435,7 +438,47 @@ def cmd_verifier_capacity(_):
     return 10 if count >= CFG['claude_verifier_max'] else 0
 
 
-def cmd_models(_):
+def providers():
+    try: return t3lead_providers.discover(CFG['t3_settings'])
+    except (OSError, ValueError, TypeError):
+        die('cannot read provider instances from T3 settings: %s' % CFG['t3_settings'])
+
+
+def cmd_providers(args):
+    if args: die('providers takes no arguments')
+    print('instanceId  driverKind  enabled  cpa?')
+    for name, p in providers().items():
+        print('%s  %s  %s  %s' % (name, p['driver'], str(p['enabled']).lower(), 'yes' if p['cpa'] else 'no'))
+
+
+def set_models(role, instance, models):
+    path = CFG['config_path']
+    if os.path.exists(path):
+        with open(path, encoding='utf-8') as f: raw = json.load(f)
+    else: raw = {}
+    rows = [{'instance': instance, 'model': model} for model in models]
+    if role == 'verifier_fallback': raw[role] = rows[0]
+    else: raw.setdefault('models', {})[role] = rows if role == 'gpt_lanes' else rows[0]
+    t3lead_providers.write_config(path, raw)
+
+
+def cmd_models(args):
+    if args and args[0] == 'set':
+        a = args[1:]; force = '--force' in a
+        a = [x for x in a if x != '--force']
+        if len(a) < 3 or a[0] not in t3lead_config.MODEL_KEYS + ['verifier_fallback'] or (a[0] != 'gpt_lanes' and len(a) != 3) or not all(a):
+            die('models set ROLE INSTANCE MODEL [MODEL ...] [--force]')
+        role, instance, *models = a
+        if instance not in providers():
+            print('WARNING: unknown instance %s' % instance, file=sys.stderr)
+            if not force: die('use --force to set an unknown instance')
+        set_models(role, instance, models)
+        print('updated %s' % role); return
+    if args and args != ['check']: die('models [check | set ROLE INSTANCE MODEL [MODEL ...] [--force]]')
+    warns = t3lead_providers.warnings(CFG, providers())
+    if args:
+        print('\n'.join(warns) if warns else 'all configured model instances are known and enabled')
+        return
     m = CFG["models"]
     rows = [("lead", m["lead"]), ("verifier", m["verifier"]), ("verifier fallback", CFG["verifier_fallback"])]
     rows += [("gpt lane #%d%s" % (n + 1, " (default)" if n == 0 else ""), x) for n, x in enumerate(m["gpt_lanes"])]
@@ -454,6 +497,7 @@ def cmd_models(_):
             note = "" if key in r["own_models"] else "  (same as local)"
             print(f"  {label:<{w}}  {x['instance']} / {x['model']}{note}")
     print(f"(config: {CFG['config_path'] if CFG['config_found'] else 'none, built-in defaults'})")
+    for warning in warns: print(warning)
 
 
 def cmd_remotes(_):
@@ -527,12 +571,41 @@ def cmd_cpa_setup(a):
         die('CPA setup failed: could not read or store the key or configuration')
 
 
+def setup_models():
+    import shlex
+    ps = providers()
+    path = CFG['config_path']
+    if os.path.exists(path):
+        with open(path, encoding='utf-8') as f: raw = json.load(f)
+    else: raw = {}
+    groups = [('GPT lanes and verifier fallback', 'codex', ['gpt_lanes', 'gpt_lane_refusal_prone', 'verifier_fallback']),
+              ('Claude lead, verifier and lanes', 'claudeAgent', ['lead', 'verifier', 'claude_lane', 'light_lane'])]
+    for label, driver, roles in groups:
+        chosen = t3lead_providers.recommend(ps, driver)
+        needed = []
+        for role in roles:
+            value = CFG['verifier_fallback'] if role == 'verifier_fallback' else CFG['models'][role]
+            explicit = role in raw if role == 'verifier_fallback' else role in raw.get('models', {})
+            rows = value if isinstance(value, list) else [value]
+            if not explicit or any(row['instance'] not in ps or not ps[row['instance']]['enabled'] for row in rows):
+                needed.append((role, rows))
+        if not needed: continue
+        if not chosen:
+            print('WARNING: no enabled %s provider for %s' % (driver, label)); continue
+        print('Proposed %s (provider %s):' % (label, chosen))
+        for role, rows in needed:
+            print('  ' + shlex.join(['t3lead', 'models', 'set', role, chosen] + [row['model'] for row in rows]))
+        if sys.stdin.isatty() and input('Apply this group? [y/N] ').strip().lower() in ('y', 'yes'):
+            for role, rows in needed: set_models(role, chosen, [row['model'] for row in rows])
+
+
 def cmd_init(_):
     tid = os.environ.get("T3CODE_THREAD_ID")
     if not tid: die("T3CODE_THREAD_ID is not set. Run this inside a T3 thread")
     out = subprocess.run([sys.executable, os.path.join(t3lead_config.CODE_DIR, "hooks", "role.py"), "--register-lead", tid],
                          env={**os.environ, "T3_LEAD_HOME": ROOT}, capture_output=True, text=True)
     print(out.stdout.strip() or out.stderr.strip())
+    setup_models()
     if cpa_configured() and not CFG.get('cpa_management_key_file'):
         if sys.stdin.isatty():
             answer = input('Configure optional CPA quota access? [y/N] ').strip().lower()
@@ -630,7 +703,7 @@ def cmd_upgrade(a):
 def main():
     a = sys.argv[1:]
     if not a or a[0] in ("-h", "--help"): print(__doc__); return
-    {"cpa-setup": cmd_cpa_setup, "verifier-capacity": lambda _: sys.exit(cmd_verifier_capacity(_)), "quota": lambda _: sys.exit(t3lead_quota.report(CFG)), "task": cmd_task, "progress": cmd_progress, "rule": cmd_rule, "heavy": cmd_heavy, "backup": cmd_backup, "learn": cmd_learn, "status": cmd_status, "init": cmd_init, "models": cmd_models, "remotes": cmd_remotes,
+    {"providers": cmd_providers, "cpa-setup": cmd_cpa_setup, "verifier-capacity": lambda _: sys.exit(cmd_verifier_capacity(_)), "quota": lambda _: sys.exit(t3lead_quota.report(CFG)), "task": cmd_task, "progress": cmd_progress, "rule": cmd_rule, "heavy": cmd_heavy, "backup": cmd_backup, "learn": cmd_learn, "status": cmd_status, "init": cmd_init, "models": cmd_models, "remotes": cmd_remotes,
      "version": cmd_version, "upgrade": cmd_upgrade,
      "lessons": lambda r: [print(f"[{x['kind']}] {x['text']}") for x in lessons(opt(r, "--kind"))]
      }.get(a[0], lambda _: die(__doc__))(a[1:])
