@@ -164,6 +164,12 @@ def load(use_file=True):
     if isinstance(maximum, bool) or not isinstance(maximum, int) or maximum < 1:
         raise ConfigError("claude_verifier_max must be a positive integer")
     fallback = _pair(raw.get("verifier_fallback", {"instance": "codex_cpa_dev", "model": "gpt-6.1-terra"}), "verifier_fallback")
+    cpa_url = raw.get("cpa_management_url")
+    if cpa_url is not None and (not isinstance(cpa_url, str) or not cpa_url):
+        raise ConfigError("cpa_management_url must be a non-empty URL")
+    cpa_key_file = raw.get("cpa_management_key_file")
+    if cpa_key_file is not None:
+        cpa_key_file = p(cpa_key_file)
     quota_url = raw.get("claude_quota_url")
     if quota_url is not None and (not isinstance(quota_url, str) or not quota_url):
         raise ConfigError("claude_quota_url must be a non-empty URL")
@@ -189,6 +195,8 @@ def load(use_file=True):
         "heavy_wait_alert_min": raw.get("heavy_wait_alert_min", 10),
         "owner_rules_dir": p(raw["owner_rules_dir"]) if raw.get("owner_rules_dir") else None,
         "t3_settings": p(raw["t3_settings"]) if raw.get("t3_settings") else os.path.join(real_home, ".t3", "userdata", "settings.json"),
+        "cpa_management_url": cpa_url,
+        "cpa_management_key_file": cpa_key_file,
         "claude_quota_url": quota_url,
         "claude_quota_low_percent": threshold,
         "claude_verifier_max": maximum,

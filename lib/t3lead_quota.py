@@ -87,8 +87,54 @@ def read_accounts(cfg):
     except (OSError, ValueError, TypeError):
         return None
 
+def read_cpa(cfg):
+    url, path = cfg.get('cpa_management_url'), cfg.get('cpa_management_key_file')
+    if not url and not path: return None
+    try:
+        parsed = urllib.parse.urlsplit(url or '')
+        if parsed.username or parsed.password or parsed.query or parsed.fragment or not (
+            parsed.scheme == 'https' or (parsed.scheme == 'http' and parsed.hostname in ('127.0.0.1', 'localhost', '::1'))):
+            raise ValueError('invalid URL')
+        with open(path, encoding='utf-8') as f: key = f.read(8193).strip()
+        if not key or len(key) > 8192 or '\n' in key or '\r' in key: raise ValueError('invalid key')
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *args, **kwargs): return None
+        opener = urllib.request.build_opener(NoRedirect())
+        def request(endpoint, payload=None):
+            body = json.dumps(payload).encode() if payload is not None else None
+            req = urllib.request.Request(url.rstrip('/') + '/v0/management/' + endpoint, data=body,
+                headers={'Authorization':'Bearer ' + key, 'Accept':'application/json', 'Content-Type':'application/json'})
+            with opener.open(req, timeout=8) as response: data = response.read(1048577)
+            if len(data) > 1048576: raise ValueError('response too large')
+            return json.loads(data)
+        listing = request('auth-files')
+        accounts = [a for a in listing['files'] if isinstance(a, dict) and
+                    str(a.get('type', a.get('provider', ''))).lower() in ('claude','anthropic') and not a.get('disabled')]
+        if not accounts: raise ValueError('no accounts')
+        converted = []
+        instance = cfg['models']['verifier']['instance']
+        for account in accounts:
+            auth_index = account.get('auth_index')
+            if not isinstance(auth_index, (str, int)) or isinstance(auth_index, bool) or not str(auth_index): raise ValueError('missing auth index')
+            response = request('api-call', {'auth_index':auth_index, 'method':'GET',
+                'url':'https://api.anthropic.com/api/oauth/usage',
+                'header':{'Authorization':'Bearer $TOKEN$', 'anthropic-beta':'oauth-2025-04-20'}})
+            if response.get('status_code') != 200: raise ValueError('upstream rejected')
+            usage = json.loads(response['body'])
+            label = account.get('email') or account.get('label') or ''
+            label = re.sub(r'[^A-Za-z0-9]', '', str(label))[:2].upper() or '??'
+            converted.append({'label':label, 'providerInstanceId':instance, 'windows':[
+                {'kind':kind, 'usedPercent':usage[name]['utilization'], 'resetsAt':usage[name].get('resets_at')}
+                for name,kind in (('five_hour','session'),('seven_day','weekly'))]})
+        result = account_status({'version':1,'accounts':converted}, instance, cfg['claude_quota_low_percent'])
+        if not result: raise ValueError('incomplete usage')
+        return result
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        print('warning: CPA quota unavailable; trying other sources', file=__import__('sys').stderr)
+        return None
+
 def report(cfg):
-    accounts = read_accounts(cfg)
+    accounts = read_cpa(cfg) or read_accounts(cfg)
     if accounts:
         rows, status = accounts
         for label, windows in rows:
