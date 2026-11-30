@@ -10,8 +10,8 @@ Run `t3lead models` to print them; use that output, not remembered names. The ro
 | GPT lane #1 (default) | general lane work | needs hook injection (install script) |
 | GPT lane #2, #3, ... | fallbacks, in the listed order | |
 | GPT lane (refusal-prone) | work the default lane tends to refuse | 21/32 refusals without the hook, 0/8 with it |
-| Claude lane | lane work on the Claude harness | |
-| Light lane | small or cheap tasks | |
+| Claude lane | work GPT cannot do, with the reason in the brief | preserve Claude capacity for the lead |
+| Light lane | Claude work GPT cannot do, with the reason in the brief | GPT remains the default for small tasks |
 
 - Putting the lane rules in the brief increases refusals (5/16 → 11/16); injecting them with the hook eliminates them (Claude harness 0/8, Codex harness 0/8).
 - If a Codex-harness session is used as the verifier session, it creates lanes one at a time at 6–9 second intervals, so they do not run in parallel.

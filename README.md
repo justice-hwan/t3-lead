@@ -170,7 +170,7 @@ Typical lead flow: `t3lead init` once → `task add` → delegate to a verifier 
 
 ## Models and instances
 
-Each role's provider instance and model come from `models` in `config.json` (see Configuration); `t3lead models` prints what is in effect. The roles are the lead, the verifier (must be the Claude harness), GPT lanes (default first, then fallbacks in order), a Claude lane, and a light lane. The shipped defaults in `config.example.json` use Claude Opus for the lead and Claude Sonnet for verifiers and Claude lanes. A lead brief may override the instance and model. See `skill/references/models.md` for what each role is for, the measurements behind these choices (hook-injected rules vs rules in the brief) and the effort guidance.
+Each role's provider instance and model come from `models` in `config.json` (see Configuration); `t3lead models` prints what is in effect. The roles are the lead, the verifier (must be the Claude harness), GPT lanes (default first, then fallbacks in order), a Claude lane, and a light lane. Use GPT by default, including for small tasks; a Claude lane requires a brief explaining why GPT cannot do the work, to preserve Claude capacity for the lead. The shipped defaults in `config.example.json` use Claude Opus for the lead and Claude Sonnet for verifiers and Claude lanes. A lead brief may override the instance and model. See `skill/references/models.md` for what each role is for, the measurements behind these choices (hook-injected rules vs rules in the brief) and the effort guidance.
 
 ## Remote computers
 

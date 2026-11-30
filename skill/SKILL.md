@@ -93,7 +93,7 @@ When something gets stuck or fails, do not just work around it; leave one line: 
 
 ## Models and instances
 
-Run `t3lead models`: it prints the provider instance and model for each role on this machine (from `config.json`; defaults if there is none). Never copy instance or model names from memory; use that output. See `references/models.md` for what each role is for. In short: verifier sessions run on the Claude harness. GPT lanes run on the Codex harness, default lane first, then the others in the listed order. Claude lanes use the Claude lane row (the light lane row for light work). The lane rules are injected by the hook on both harnesses. A Codex session does not act as a verifier session (the hook cannot identify its thread).
+Run `t3lead models`: it prints the provider instance and model for each role on this machine (from `config.json`; defaults if there is none). Never copy instance or model names from memory; use that output. See `references/models.md` for what each role is for. In short: verifier sessions run on the Claude harness. GPT lanes run on the Codex harness, default lane first, then the others in the listed order. Use a Claude lane row only when the brief explains why GPT cannot do the work; this includes light work. The lane rules are injected by the hook on both harnesses. A Codex session does not act as a verifier session (the hook cannot identify its thread).
 
 ## What not to do
 
