@@ -17,7 +17,7 @@
   nothing. With a thread ID the lane is recorded like any other; without one (Codex) the pair is checked
   on every prompt.
 """
-import hashlib, json, os, re, sys, time
+import hashlib, json, os, re, sqlite3, sys, time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
 import t3lead_config
@@ -74,6 +74,21 @@ def write_role(tid, role, parent, extra=None):
     return rec
 
 
+def codex_thread_id(event, db_path):
+    """Resolve a Codex native thread ID only when T3 records exactly one matching thread."""
+    native = event.get("thread_id") or event.get("session_id")
+    if not isinstance(native, str) or not native or not os.path.isfile(db_path):
+        return ""
+    try:
+        uri = "file:" + __import__("urllib.parse", fromlist=["quote"]).quote(db_path, safe="/") + "?mode=ro"
+        with sqlite3.connect(uri, uri=True, timeout=0.2) as db:
+            rows = db.execute("""SELECT DISTINCT thread_id FROM orchestration_v2_projection_provider_threads
+                WHERE json_extract(payload_json, '$.nativeThreadRef.nativeId') = ? AND driver = 'codex'""", (native,)).fetchall()
+        return rows[0][0] if len(rows) == 1 and rows[0][0] else ""
+    except (sqlite3.Error, OSError):
+        return ""
+
+
 def owner_rules():
     """Standing user rules: the shared set (owner_rules_dir/rules.md) and this computer's (state/owner-rules.md)."""
     lines = []
@@ -99,7 +114,8 @@ def main():
         event = json.load(sys.stdin)
     except Exception:
         return
-    tid = os.environ.get("T3CODE_THREAD_ID", "")
+    tid = os.environ.get("T3CODE_THREAD_ID", "") or codex_thread_id(
+        event, os.path.join(os.path.dirname(CFG["t3_settings"]), "statev2.sqlite"))
     prompt = event.get("prompt") or ""
     entry = {"t": time.strftime("%H:%M:%S"), "thread": tid[-24:], "decided": None}
     if CFG_ERROR:
