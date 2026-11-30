@@ -24,6 +24,7 @@
   t3lead learn "<one-line lesson>" [--kind K]
   t3lead lessons [--kind K]
   t3lead status                        ~20-line summary for the lead to read after a restart
+  t3lead cpa-setup [--key-file PATH] [--url URL] [--skip]  optional CPA key setup
   t3lead quota                         Claude quota evidence and status (0/10/20)
   t3lead verifier-capacity             Claude verifier capacity (0 available, 10 full, 2 unknown)
   t3lead models                        provider instance / model per role, from config.json (or defaults);
@@ -465,12 +466,79 @@ def cmd_remotes(_):
         print("  models         " + (("own: " + ", ".join(r["own_models"]) + "; rest same as local") if r["own_models"] else "same as local (set models in the remote entry if its instance names differ)"))
 
 
+def cpa_configured():
+    models = CFG['models']
+    instances = [models['lead'], models['verifier'], models['claude_lane'], models['light_lane'], *models['gpt_lanes']]
+    if any('cpa' in row['instance'].lower() for row in instances): return True
+    try:
+        with open(CFG['t3_settings'], encoding='utf-8') as f: configured = json.load(f).get('providerInstances', {})
+        return any('cpa' in str((configured.get(row['instance'], {}).get('config') or {}).get('binaryPath', '')).lower()
+                   for row in instances)
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def cmd_cpa_setup(a):
+    import getpass, tempfile
+    if '--skip' in a:
+        print('CPA setup skipped'); return
+    source = opt(a, '--key-file'); url = opt(a, '--url') or CFG.get('cpa_management_url')
+    if a: die('cpa-setup [--key-file PATH] [--url URL] [--skip]')
+    if not url:
+        if not sys.stdin.isatty(): die('provide --url or configure cpa_management_url')
+        url = input('CPA management URL (blank to skip): ').strip()
+        if not url: print('CPA setup skipped'); return
+    from urllib.parse import urlsplit
+    u = urlsplit(url)
+    if u.username or u.password or u.query or u.fragment or not (u.scheme == 'https' or
+            (u.scheme == 'http' and u.hostname in ('127.0.0.1','localhost','::1'))):
+        die('CPA URL must be HTTPS or loopback HTTP, with no credentials, query or fragment')
+    try:
+        if source:
+            with open(source, encoding='utf-8') as f: secret = f.read(8193).strip()
+        elif sys.stdin.isatty(): secret = getpass.getpass('CPA management key (blank to skip): ').strip()
+        else: secret = sys.stdin.read(8193).strip()
+        if not secret: print('CPA setup skipped'); return
+        if len(secret) > 8192 or '\n' in secret or '\r' in secret: die('invalid CPA key')
+        folder = os.path.join(CFG['real_home'], '.config', 't3-lead')
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        destination = os.path.join(folder, 'cpa-management-key')
+        fd, temp = tempfile.mkstemp(prefix='.cpa-key-', dir=folder)
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8') as f: f.write(secret + '\n')
+            os.replace(temp, destination)
+        finally:
+            if os.path.exists(temp): os.unlink(temp)
+        path = CFG['config_path']
+        if os.path.exists(path):
+            with open(path, encoding='utf-8') as f: config = json.load(f)
+            mode = os.stat(path).st_mode & 0o777
+        else: config = {}; mode = 0o600
+        config.update({'cpa_management_url':url, 'cpa_management_key_file':destination})
+        fd, temp = tempfile.mkstemp(prefix='.t3lead-config-', dir=os.path.dirname(os.path.abspath(path)))
+        try:
+            os.fchmod(fd, mode)
+            with os.fdopen(fd, 'w', encoding='utf-8') as f: json.dump(config, f, indent=2, ensure_ascii=False); f.write('\n')
+            os.replace(temp, path)
+        finally:
+            if os.path.exists(temp): os.unlink(temp)
+        print('CPA key stored with mode 0600; configuration updated')
+    except (OSError, ValueError, TypeError):
+        die('CPA setup failed: could not read or store the key or configuration')
+
+
 def cmd_init(_):
     tid = os.environ.get("T3CODE_THREAD_ID")
     if not tid: die("T3CODE_THREAD_ID is not set. Run this inside a T3 thread")
     out = subprocess.run([sys.executable, os.path.join(t3lead_config.CODE_DIR, "hooks", "role.py"), "--register-lead", tid],
                          env={**os.environ, "T3_LEAD_HOME": ROOT}, capture_output=True, text=True)
     print(out.stdout.strip() or out.stderr.strip())
+    if cpa_configured() and not CFG.get('cpa_management_key_file'):
+        if sys.stdin.isatty():
+            answer = input('Configure optional CPA quota access? [y/N] ').strip().lower()
+            if answer in ('y', 'yes'): cmd_cpa_setup([])
+        else:
+            print('CPA quota setup optional: run t3lead cpa-setup --key-file PATH --url URL')
 
 
 def git(*args, check=True):
@@ -562,7 +630,7 @@ def cmd_upgrade(a):
 def main():
     a = sys.argv[1:]
     if not a or a[0] in ("-h", "--help"): print(__doc__); return
-    {"verifier-capacity": lambda _: sys.exit(cmd_verifier_capacity(_)), "quota": lambda _: sys.exit(t3lead_quota.report(CFG)), "task": cmd_task, "progress": cmd_progress, "rule": cmd_rule, "heavy": cmd_heavy, "backup": cmd_backup, "learn": cmd_learn, "status": cmd_status, "init": cmd_init, "models": cmd_models, "remotes": cmd_remotes,
+    {"cpa-setup": cmd_cpa_setup, "verifier-capacity": lambda _: sys.exit(cmd_verifier_capacity(_)), "quota": lambda _: sys.exit(t3lead_quota.report(CFG)), "task": cmd_task, "progress": cmd_progress, "rule": cmd_rule, "heavy": cmd_heavy, "backup": cmd_backup, "learn": cmd_learn, "status": cmd_status, "init": cmd_init, "models": cmd_models, "remotes": cmd_remotes,
      "version": cmd_version, "upgrade": cmd_upgrade,
      "lessons": lambda r: [print(f"[{x['kind']}] {x['text']}") for x in lessons(opt(r, "--kind"))]
      }.get(a[0], lambda _: die(__doc__))(a[1:])
