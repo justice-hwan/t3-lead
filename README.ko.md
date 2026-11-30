@@ -220,3 +220,8 @@ Codex 훅 이벤트에 네이티브 스레드 ID가 있고 T3 데이터베이스
 `claude_verifier_max` 기본값은 3이며 `t3lead verifier-capacity`가 장부와 T3 상태의 검증자 수를 확인합니다. 한도 도달 또는 상태 확인 실패 시 `verifier_fallback`(기본값: 첫 번째 GPT 레인 `gpt_lanes[0]`)을 사용합니다. 동시 리드 간 원자적 예약은 아니므로 동시에 생성하면 상한을 넘을 수 있습니다.
 
 CPA 관리 API가 설정되어 있으면 사용량을 가장 먼저 조회합니다. `t3lead cpa-setup --key-file 경로 --url 주소`로 키를 `~/.config/t3-lead/cpa-management-key`에 권한 0600으로 저장하고 설정에는 경로만 기록합니다. 대화형 `t3lead init`은 CPA 인스턴스에 선택적 설정을 제안하며 `--skip`으로 건너뛸 수 있습니다. CPA 오류 시 HTTP 소스와 로그를 차례로 확인합니다.
+
+
+`t3lead providers`는 로컬 제공자 인스턴스, 드라이버, 활성 상태와 CPA 여부를 표시합니다. `t3lead models check`는 알 수 없거나 비활성인 인스턴스를 경고합니다. `t3lead init`은 설정되지 않았거나 유효하지 않은 역할을 그룹별로 제안하며 활성 CPA 제공자를 우선 추천합니다. 대화형 환경에서는 그룹별 적용 여부를 묻고, 비대화형 환경에서는 변경 없이 제안과 명령만 출력합니다. 리드와 원하는 제공자 및 사용 가능한 모델을 확인한 뒤 설정하세요.
+
+예: `t3lead models set lead claudeAgent claude-opus-5-5`, `t3lead models set gpt_lanes codex MODEL1 MODEL2` (GPT 모델 순서대로 지정). 다른 역할은 `verifier`, `verifier_fallback`, `gpt_lane_refusal_prone`, `claude_lane`, `light_lane`입니다. 알 수 없는 인스턴스에는 `--force`가 필요합니다. 변경할 때마다 `config.json`을 원자적으로 교체하고 옆에 백업을 남깁니다.
