@@ -152,7 +152,7 @@ def lead_warning(tid):
             now = time.time()
             if now - state.get('checked', 0) >= 300 or now < state.get('checked', 0):
                 result = subprocess.run([sys.executable, os.path.realpath(__file__), '--quota-worker'],
-                                        capture_output=True, text=True, timeout=2, check=True)
+                                        capture_output=True, text=True, timeout=5, check=True)
                 data = json.loads(result.stdout)
                 state.update(checked=now, resets=data['resets'])
             resets = state.get('resets')
