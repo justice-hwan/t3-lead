@@ -105,6 +105,10 @@ Every key is optional. A leading `~` in a path means the **real** home directory
 | `state_remote` | none | a **private** git repository that backs up `state/` (see State backup) |
 | `owner_rules_dir` | none | a clone of your private shared-rules repository (see Owner rules); unset means this computer's rules only |
 | `t3_settings` | `~/.t3/userdata/settings.json` | T3's settings, read only to check that every instance in `models` has its home covered |
+| `claude_quota_url` | none | optional T3 HTTP quota API (version 1); HTTPS or loopback HTTP, with accounts tagged with the Claude verifier instance |
+| `claude_quota_low_percent` | `20` | low threshold for the best account, using its lower session/weekly remaining percentage |
+| `claude_verifier_max` | `3` | maximum concurrent Claude verifiers |
+| `verifier_fallback` | `codex_cpa_dev` / `gpt-6.1-terra` | GPT verifier used when quota is low/exhausted or capacity is full/unknown |
 | `models` | see below | provider instance and model per role |
 | `remotes` | none | other computers (T3 linked environments) that lanes can run on; see below |
 
@@ -158,7 +162,8 @@ t3lead backup [--init] [--status]           back up state/ to the private state_
 t3lead learn "<one-line lesson>" [--kind K] append a lesson (default kind: general)
 t3lead lessons [--kind K]                   list lessons (a kind also includes general)
 t3lead status                               short summary to read after a restart
-t3lead quota                                active Claude cooldown evidence, or unknown (exit 20 or 0)
+t3lead quota                                per-account quota or Claude cooldown evidence (exit 0, 10 or 20)
+t3lead verifier-capacity                    Claude verifier count (exit 0 available, 10 full, 2 unknown)
 t3lead models                               provider instance and model per role, from the config (plus one block per remote)
 t3lead remotes                              remote computers from the config
 ```
@@ -207,5 +212,6 @@ To set up shared rules: create a private repository with a `rules.md` (one `- <r
 - **The Claude wrapper patch is string-based.** It only recognizes the exact snippets it was written for; if your wrapper looks different, the script says so and you apply the two changes by hand.
 - **Instance and model names are not validated.** A wrong name in `config.json` shows up only when a lane is created.
 - **Remote lanes need t3-lead on the remote computer.** The lane rules are injected by the hook there. Without it the lane gets no rules, and a remote message whose first lines lack the reference line is not recognized as a lane.
+- **Quota source and capacity limits.** The optional HTTP source must return the T3 version 1 quota schema with `providerInstanceId`, one `session` and one `weekly` window per account. If it is unavailable, quota uses structured Claude 429 results from provider logs, or reports unknown (exit 0). The capacity count combines working ledger entries with active registered verifiers; it is a snapshot, not an atomic reservation, so simultaneous leads can exceed the limit.
 - **Codex verifier identification is experimental.** If the hook cannot resolve its thread on the first prompt, it does not inject verifier rules.
 - **No redelivery of lost completion notifications.** The lead is woken by a completion notification; if one is lost, nothing re-sends it. After a restart, `t3lead status` is the way to find requests still marked `working`.

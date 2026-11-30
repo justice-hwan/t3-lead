@@ -18,4 +18,4 @@ Run `t3lead models` to print them; use that output, not remembered names. The ro
 - Effort: start from the lowest. Reading, research, and small edits use low; operational changes use medium; new features use high. Never use max.
 - Remote computers (`remotes` in `config.json`) carry their own copies of the lane rows. A row a remote does not set is inherited from the local one, which is only right when the instance names match; `t3lead models` marks inherited rows "(same as local)".
 
-`t3lead quota` reports an active Claude model cooldown from provider logs, or unknown; account percentages and low-quota detection are not yet available.
+`t3lead quota` reads the optional T3 HTTP quota source and returns 10 for low, 20 for exhausted; otherwise it reports an active Claude model cooldown from structured provider errors, or unknown. `t3lead verifier-capacity` checks the configured concurrent verifier limit; see the lead skill and verifier rules for fallback.

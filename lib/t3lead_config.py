@@ -214,7 +214,7 @@ def check_instance_homes(cfg):
     except Exception as e:
         return ["cannot read T3 settings %s: %s; instance homes not checked" % (path, e)], []
     m = cfg["models"]
-    used = [m["lead"], m["verifier"], *m["gpt_lanes"], m["gpt_lane_refusal_prone"], m["claude_lane"], m["light_lane"]]
+    used = [m["lead"], m["verifier"], cfg["verifier_fallback"], *m["gpt_lanes"], m["gpt_lane_refusal_prone"], m["claude_lane"], m["light_lane"]]
     claude = {os.path.realpath(x) for x in cfg["claude_settings"]}
     codex = {os.path.realpath(x) for x in cfg["codex_homes"]}
     seen = set()
