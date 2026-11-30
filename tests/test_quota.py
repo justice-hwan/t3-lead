@@ -14,6 +14,21 @@ class CooldownTests(unittest.TestCase):
             now = datetime.datetime(2026,11,30,9,0,tzinfo=datetime.timezone.utc)
             self.assertEqual(quota.cooldown([f.name], now)[0].isoformat(), '2026-11-30T09:32:03+00:00')
             self.assertIsNone(quota.cooldown([f.name], now + datetime.timedelta(hours=1)))
+    def test_account_threshold_uses_best_complete_account(self):
+        def account(label, session, weekly):
+            return {'label':label, 'providerInstanceId':'claude', 'windows':[
+                {'kind':'session', 'usedPercent':session, 'resetsAt':'2026-11-30T12:00:00Z'},
+                {'kind':'weekly', 'usedPercent':weekly, 'resetsAt':'2026-12-01T12:00:00Z'}]}
+        data = {'version':1, 'accounts':[account('A', 99, 0), account('B', 80, 30)]}
+        self.assertEqual(quota.account_status(data, 'claude', 20)[1], 10)
+        data['accounts'][1]['windows'][0]['usedPercent'] = 79
+        self.assertEqual(quota.account_status(data, 'claude', 20)[1], 0)
+        data['accounts'][1]['windows'][0]['usedPercent'] = 100
+        data['accounts'][0]['windows'][0]['usedPercent'] = 100
+        self.assertEqual(quota.account_status(data, 'claude', 20)[1], 20)
+        data['accounts'][0]['windows'].pop()
+        self.assertIsNone(quota.account_status(data, 'claude', 20))
+
     def test_unknown(self):
         self.assertIsNone(quota.cooldown(['/missing']))
 

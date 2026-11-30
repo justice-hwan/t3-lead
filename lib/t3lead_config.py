@@ -157,6 +157,16 @@ def load(use_file=True):
         v = raw.get(k)
         if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0):
             raise ConfigError("%s must be a positive number" % k)
+    threshold = raw.get("claude_quota_low_percent", 20)
+    if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) or not 0 <= threshold <= 100:
+        raise ConfigError("claude_quota_low_percent must be between 0 and 100")
+    maximum = raw.get("claude_verifier_max", 3)
+    if isinstance(maximum, bool) or not isinstance(maximum, int) or maximum < 1:
+        raise ConfigError("claude_verifier_max must be a positive integer")
+    fallback = _pair(raw.get("verifier_fallback", {"instance": "codex_cpa_dev", "model": "gpt-6.1-terra"}), "verifier_fallback")
+    quota_url = raw.get("claude_quota_url")
+    if quota_url is not None and (not isinstance(quota_url, str) or not quota_url):
+        raise ConfigError("claude_quota_url must be a non-empty URL")
     sr = raw.get("state_remote")
     if sr is not None and not isinstance(sr, str):
         raise ConfigError("state_remote must be a git URL string")
@@ -179,6 +189,10 @@ def load(use_file=True):
         "heavy_wait_alert_min": raw.get("heavy_wait_alert_min", 10),
         "owner_rules_dir": p(raw["owner_rules_dir"]) if raw.get("owner_rules_dir") else None,
         "t3_settings": p(raw["t3_settings"]) if raw.get("t3_settings") else os.path.join(real_home, ".t3", "userdata", "settings.json"),
+        "claude_quota_url": quota_url,
+        "claude_quota_low_percent": threshold,
+        "claude_verifier_max": maximum,
+        "verifier_fallback": fallback,
         "models": models,
         "remotes": remotes,
         "heavy_groups": dict(hg),
