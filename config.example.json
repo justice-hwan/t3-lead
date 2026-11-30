@@ -86,6 +86,8 @@
   },
   "claude_quota_url": null,
   "claude_quota_low_percent": 20,
+  "lead_quota_session_percent": 10,
+  "lead_quota_weekly_percent": 5,
   "claude_verifier_max": 3,
   "verifier_fallback": {
     "instance": "codex_cpa_dev",

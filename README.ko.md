@@ -225,3 +225,7 @@ CPA 관리 API가 설정되어 있으면 사용량을 가장 먼저 조회합니
 `t3lead providers`는 로컬 제공자 인스턴스, 드라이버, 활성 상태와 CPA 여부를 표시합니다. `t3lead models check`는 알 수 없거나 비활성인 인스턴스를 경고합니다. `t3lead init`은 설정되지 않았거나 유효하지 않은 역할을 그룹별로 제안하며 활성 CPA 제공자를 우선 추천합니다. 대화형 환경에서는 그룹별 적용 여부를 묻고, 비대화형 환경에서는 변경 없이 제안과 명령만 출력합니다. 리드와 원하는 제공자 및 사용 가능한 모델을 확인한 뒤 설정하세요.
 
 예: `t3lead models set lead claudeAgent claude-opus-5-5`, `t3lead models set gpt_lanes codex MODEL1 MODEL2` (GPT 모델 순서대로 지정). 다른 역할은 `verifier`, `verifier_fallback`, `gpt_lane_refusal_prone`, `claude_lane`, `light_lane`입니다. `gpt_lanes`에 `--append`를 쓰면 다른 인스턴스의 모델을 순서대로 추가할 수 있습니다. 알 수 없는 인스턴스에는 `--force`가 필요합니다. 변경할 때마다 `config.json`을 원자적으로 교체하고 옆에 백업을 남깁니다.
+
+### 리드 사용량 사전 안내
+
+등록된 리드의 각 턴에서 짧게 캐시된 사용량을 확인합니다. 접근 가능한 Claude 계정 모두가 세션 잔여량 `lead_quota_session_percent`(기본 10%) 이하 또는 주간 잔여량 `lead_quota_weekly_percent`(기본 5%) 이하이면 초기화 시간마다 한 번 안내합니다. 사용량이나 초기화 시간을 알 수 없으면 안내하지 않습니다. 사용자는 T3 모델 선택기에서 `lead_fallback`(기본 `gpt_lanes[0]`, `t3lead models set lead_fallback INSTANCE MODEL`로 설정)으로 직접 바꿀 수 있으며 자동 전환은 없습니다. `t3lead models check`는 같은 드라이버의 활성 CPA 인스턴스가 있는데 일반 인스턴스를 쓰는 경우도 경고합니다.

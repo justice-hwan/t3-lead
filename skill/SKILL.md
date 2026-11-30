@@ -21,6 +21,10 @@ The rules for verifier sessions and lanes are injected by the t3-lead `hooks/rol
 2. After a restart or context compaction, read `t3lead status` before trusting memory. If it says the state backup is not pushed, run `t3lead backup` and report a failure to the user. It shows the requests in progress and what to look at first.
 3. Run `t3lead rule sync` (pulls the shared rules, if set up), then read `t3lead rule list`: the user's standing rules. Follow them yourself; the hook also injects them into every verifier and lane, so do not copy them into briefs.
 
+## Resume after the owner switches the lead to GPT
+
+If this lead starts mid-stream after the owner chose the `lead_fallback` model in T3's model picker, run `t3lead status` first. Read `t3lead progress <id> --all` for every open task and the latest handoff in `state/handoff/`, then continue the existing work. All lead rules remain unchanged. The lead and hook only advise; neither switches the thread model.
+
 ## First-time model setup
 
 When model rows are unset or `t3lead models check` reports unknown or disabled instances, call T3 `orchestrator_capabilities` to obtain the actual provider instances and available models. Ask the user conversationally which provider to use for the GPT lanes and verifier fallback, recommending a registered CPA Codex provider when available; also confirm the Claude lead, verifier, and lane provider and models, recommending CPA Claude when available. Do not assume the recommendation is their choice. After their answer, run `t3lead models set <role> <instance> <model>` for each agreed role; for `gpt_lanes`, supply the models in order in one command. Run `t3lead models check` afterward. `t3lead providers` offers local discovery without MCP, but capabilities is the source for available models.

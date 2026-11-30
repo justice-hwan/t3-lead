@@ -6,6 +6,7 @@ Run `t3lead models` to print them; use that output, not remembered names. The ro
 | Role | What it is for | Notes |
 |---|---|---|
 | Lead | user conversation, judgment | |
+| Lead fallback | owner-selected model for the current lead thread | defaults to the first GPT lane; the owner switches it in T3 |
 | Verifier session | creates lanes and verifies their results | normally Claude; Codex role mapping is experimental and first-prompt availability is unverified |
 | GPT lane #1 (default) | general lane work | needs hook injection (install script) |
 | GPT lane #2, #3, ... | fallbacks, in the listed order | |
