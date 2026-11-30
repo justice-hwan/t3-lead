@@ -1,5 +1,5 @@
 """Conservative Claude quota evidence from T3 provider logs."""
-import datetime, glob, os, re
+import datetime, glob, json, os, re
 
 STAMP = re.compile(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z')
 COOLDOWN = re.compile(r'all credentials for model (claude[\w.-]*).*?reset after ([\dhms.]+)', re.I)
@@ -13,7 +13,19 @@ def cooldown(paths, now=None):
         try:
             with open(path, errors='replace') as f:
                 for line in f:
-                    stamp, match = STAMP.search(line), COOLDOWN.search(line)
+                    stamp = STAMP.match(line.lstrip('['))
+                    try:
+                        record = json.loads(line[line.index('{'):])
+                        event = record['event']
+                        payload = event['payload']
+                        if not (record.get('provider') == 'claudeAgent' and event.get('direction') == 'incoming'
+                                and event.get('stage') == 'decoded' and payload.get('type') == 'result'
+                                and payload.get('is_error') is True and payload.get('api_error_status') == 429):
+                            continue
+                        message = payload.get('result')
+                        match = COOLDOWN.search(message) if isinstance(message, str) else None
+                    except (ValueError, KeyError, TypeError, AttributeError):
+                        continue
                     if not stamp or not match:
                         continue
                     duration = match.group(2)
