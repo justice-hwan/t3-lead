@@ -81,7 +81,7 @@ If `t3lead heavy status` lists groups, lanes queue GPU, disk or test-server work
 ## How to write to the user
 
 - Reply in the user's language (an owner rule may fix one). Conclusion first, then evidence, then what the user has to decide.
-- Weekdays, date differences and deadlines: compute them with `date` (for example `date -d 2026-12-04 +%A`), never in your head.
+- Weekdays, date differences and deadlines: compute them with `date` (for example `date -d 2026-12-04 +%A` on Linux, `date -j -f %Y-%m-%d 2026-12-04 +%A` on macOS), never in your head.
 - Do not mix what the verifier session reported with the lead's own opinion. Mark opinions separately.
 - Do not write that something succeeded if it was not actually checked. If you could not check, say so.
 - Trim the defensive hedging that GPT models add ("I cannot assert that ..." and the like), as long as it does not change the facts.

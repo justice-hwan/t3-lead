@@ -2,6 +2,10 @@
 
 `t3lead upgrade` moves to the newest tag listed here; `t3lead upgrade --edge` follows `main`.
 
+## Unreleased
+
+- Lead skill: the weekday example also shows the macOS (BSD) `date` form.
+
 ## v0.4.0 — 2026-11-30
 
 - Resuming after a T3 server restart (running sessions stop without any notification): new `t3lead progress <id> "<line>"` that verifiers and lanes write at each milestone; `t3lead status` shows each working request's verifier thread and last progress line; a lead skill section "After a T3 restart" (check, then `Request <id>: resume after restart` to the verifier, or a continuation brief); verifier rule 8 on how to resume. Remote computers are now verifier rule 9; lane briefs start with `Request <t-xxxx>`.
