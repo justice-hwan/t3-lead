@@ -46,7 +46,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath
 import t3lead_config, t3lead_heavy, t3lead_quota, t3lead_providers
 
 try:
-    CFG = t3lead_config.load()
+    CFG = t3lead_config.load(recover_models=len(sys.argv) > 1 and sys.argv[1] in ("init", "models", "providers"))
 except t3lead_config.ConfigError as e:
     print("t3lead config error: %s" % e, file=sys.stderr); sys.exit(2)
 ROOT = CFG["home"]
@@ -451,31 +451,36 @@ def cmd_providers(args):
         print('%s  %s  %s  %s' % (name, p['driver'], str(p['enabled']).lower(), 'yes' if p['cpa'] else 'no'))
 
 
-def set_models(role, instance, models):
+def set_models(role, instance, models, append=False):
     path = CFG['config_path']
     if os.path.exists(path):
         with open(path, encoding='utf-8') as f: raw = json.load(f)
     else: raw = {}
     rows = [{'instance': instance, 'model': model} for model in models]
     if role == 'verifier_fallback': raw[role] = rows[0]
-    else: raw.setdefault('models', {})[role] = rows if role == 'gpt_lanes' else rows[0]
+    else:
+        if not isinstance(raw.get('models'), dict): raw['models'] = {}
+        if append:
+            rows = CFG['models']['gpt_lanes'] + rows
+        raw['models'][role] = rows if role == 'gpt_lanes' else rows[0]
     t3lead_providers.write_config(path, raw)
 
 
 def cmd_models(args):
     if args and args[0] == 'set':
-        a = args[1:]; force = '--force' in a
-        a = [x for x in a if x != '--force']
+        a = args[1:]; force = '--force' in a; append = '--append' in a
+        a = [x for x in a if x not in ('--force', '--append')]
         if len(a) < 3 or a[0] not in t3lead_config.MODEL_KEYS + ['verifier_fallback'] or (a[0] != 'gpt_lanes' and len(a) != 3) or not all(a):
             die('models set ROLE INSTANCE MODEL [MODEL ...] [--force]')
         role, instance, *models = a
+        if append and role != 'gpt_lanes': die('--append is only valid for gpt_lanes')
         if instance not in providers():
             print('WARNING: unknown instance %s' % instance, file=sys.stderr)
             if not force: die('use --force to set an unknown instance')
-        set_models(role, instance, models)
+        set_models(role, instance, models, append=append)
         print('updated %s' % role); return
     if args and args != ['check']: die('models [check | set ROLE INSTANCE MODEL [MODEL ...] [--force]]')
-    warns = t3lead_providers.warnings(CFG, providers())
+    warns = ['WARNING: %s: invalid model row' % role for role in CFG['invalid_models']] + t3lead_providers.warnings(CFG, providers())
     if args:
         print('\n'.join(warns) if warns else 'all configured model instances are known and enabled')
         return
@@ -585,9 +590,9 @@ def setup_models():
         needed = []
         for role in roles:
             value = CFG['verifier_fallback'] if role == 'verifier_fallback' else CFG['models'][role]
-            explicit = role in raw if role == 'verifier_fallback' else role in raw.get('models', {})
+            explicit = role in raw if role == 'verifier_fallback' else role in (raw.get('models') if isinstance(raw.get('models'), dict) else {})
             rows = value if isinstance(value, list) else [value]
-            if not explicit or any(row['instance'] not in ps or not ps[row['instance']]['enabled'] for row in rows):
+            if not explicit or role in CFG['invalid_models'] or any(row['instance'] not in ps or not ps[row['instance']]['enabled'] for row in rows):
                 needed.append((role, rows))
         if not needed: continue
         if not chosen:

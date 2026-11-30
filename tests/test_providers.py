@@ -34,6 +34,8 @@ class ProvidersTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(self.path.read_text())['models']['gpt_lanes'][1]['model'], 'two')
         self.assertEqual(pathlib.Path(glob.glob(str(self.path) + '.bak-t3lead-*')[0]).read_text(), before)
+        self.assertEqual(self.cli('models', 'set', 'gpt_lanes', 'codex', 'three', '--append').returncode, 0)
+        self.assertEqual(json.loads(self.path.read_text())['models']['gpt_lanes'][2]['instance'], 'codex')
         self.assertEqual(self.cli('models', 'set', 'lead', 'missing', 'a').returncode, 2)
         self.assertEqual(self.cli('models', 'set', 'lead', 'missing', 'a', '--force').returncode, 0)
         self.assertIn('unknown instance missing', self.cli('models', 'check').stdout)
@@ -49,6 +51,13 @@ class ProvidersTest(unittest.TestCase):
         self.assertIn('models set gpt_lanes codex_cpa_dev', result.stdout)
         self.assertIn('models set lead claude_cpa_dev', result.stdout)
         self.assertEqual(self.path.read_text(), before)
+
+    def test_invalid_rows_can_be_checked_and_repaired(self):
+        self.path.write_text(json.dumps({'t3_settings': str(self.fixture), 'models': {'lead': {}}, 'verifier_fallback': None}))
+        self.assertIn('lead: invalid model row', self.cli('models', 'check').stdout)
+        self.assertEqual(self.cli('models', 'set', 'lead', 'claude_cpa_dev', 'model').returncode, 0)
+        self.assertEqual(self.cli('models', 'set', 'verifier_fallback', 'codex_cpa_dev', 'model').returncode, 0)
+        self.assertNotIn('invalid model row', self.cli('models', 'check').stdout)
 
     def test_atomic_failure_preserves_original(self):
         before = self.path.read_text()

@@ -103,7 +103,7 @@ def _remotes(raw, local_models):
     return out
 
 
-def load(use_file=True):
+def load(use_file=True, recover_models=False):
     path = config_path()
     raw = {}
     found = use_file and os.path.isfile(path)
@@ -144,8 +144,22 @@ def load(use_file=True):
     home = p(env_home) if env_home else configured_home
 
     m = raw.get("models") or {}
+    invalid_models = []
     if not isinstance(m, dict):
-        raise ConfigError("models must be an object")
+        if not recover_models: raise ConfigError("models must be an object")
+        invalid_models = list(MODEL_KEYS)
+        m = {}
+    if recover_models:
+        valid = {}
+        for key, value in m.items():
+            if key not in MODEL_KEYS: continue
+            try:
+                if key == "gpt_lanes" and value is None: raise ConfigError("invalid gpt_lanes")
+                _models({key: value}, "models", DEFAULT_MODELS)
+                valid[key] = value
+            except ConfigError:
+                invalid_models.append(key)
+        m = valid
     models = _models(m, "models", DEFAULT_MODELS)
     remotes = _remotes(raw, models)
 
@@ -163,7 +177,12 @@ def load(use_file=True):
     maximum = raw.get("claude_verifier_max", 3)
     if isinstance(maximum, bool) or not isinstance(maximum, int) or maximum < 1:
         raise ConfigError("claude_verifier_max must be a positive integer")
-    fallback = _pair(raw["verifier_fallback"], "verifier_fallback") if "verifier_fallback" in raw else dict(models["gpt_lanes"][0])
+    try:
+        fallback = _pair(raw["verifier_fallback"], "verifier_fallback") if "verifier_fallback" in raw else dict(models["gpt_lanes"][0])
+    except ConfigError:
+        if not recover_models: raise
+        invalid_models.append('verifier_fallback')
+        fallback = dict(models['gpt_lanes'][0])
     cpa_url = raw.get("cpa_management_url")
     if cpa_url is not None and (not isinstance(cpa_url, str) or not cpa_url):
         raise ConfigError("cpa_management_url must be a non-empty URL")
@@ -202,6 +221,7 @@ def load(use_file=True):
         "claude_verifier_max": maximum,
         "verifier_fallback": fallback,
         "models": models,
+        "invalid_models": invalid_models,
         "remotes": remotes,
         "heavy_groups": dict(hg),
     }
