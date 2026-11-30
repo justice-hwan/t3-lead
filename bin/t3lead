@@ -25,6 +25,7 @@
   t3lead lessons [--kind K]
   t3lead status                        ~20-line summary for the lead to read after a restart
   t3lead quota                         Claude quota evidence and status (0/10/20)
+  t3lead verifier-capacity             Claude verifier capacity (0 available, 10 full, 2 unknown)
   t3lead models                        provider instance / model per role, from config.json (or defaults);
                                        one block per configured remote computer
   t3lead remotes                       remote computers (T3 linked environments) from config.json
@@ -35,7 +36,7 @@
                                        --check only lists the new commits; --quiet prints only the install.sh
                                        lines worth reading (warnings, changes)
 """
-import json, os, secrets, subprocess, sys, time
+import json, os, secrets, sqlite3, subprocess, sys, time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
 import t3lead_config, t3lead_heavy, t3lead_quota
@@ -407,9 +408,35 @@ def cmd_status(_):
         for x in ls[-3:]: print(f"  [{x['kind']}] {x['text'][:70]}")
 
 
+def cmd_verifier_capacity(_):
+    dbpath = os.path.join(os.path.dirname(CFG['t3_settings']), 'statev2.sqlite')
+    try:
+        if not os.path.isfile(dbpath): raise OSError('T3 state database missing')
+        from urllib.parse import quote
+        with sqlite3.connect('file:' + quote(dbpath, safe='/') + '?mode=ro', uri=True, timeout=1) as db:
+            active = {r[0] for r in db.execute("SELECT DISTINCT thread_id FROM orchestration_v2_projection_runs WHERE status IN ('running','queued','starting','preparing','waiting') AND provider_instance_id = ?", (CFG['models']['verifier']['instance'],))}
+            records = {t.get('verifier') for t in all_tasks() if t.get('state') == 'working' and t.get('verifier')}
+            candidates = active | records
+            count = 0
+            for tid in candidates:
+                import hashlib
+                role_path = os.path.join(STATE, 'roles', hashlib.sha256(tid.encode()).hexdigest()[:32] + '.json')
+                try:
+                    with open(role_path) as f: role = json.load(f)
+                except (OSError, ValueError): role = None
+                if tid not in records and (not role or role.get('role') != 'verifier'): continue
+                row = db.execute("SELECT provider_instance_id FROM orchestration_v2_projection_runs WHERE thread_id = ? ORDER BY ordinal DESC LIMIT 1", (tid,)).fetchone()
+                if not row or not row[0]: raise ValueError('a verifier provider is unavailable')
+                if row[0] == CFG['models']['verifier']['instance']: count += 1
+    except (sqlite3.Error, OSError, ValueError) as e:
+        print('verifier capacity unknown: %s' % e, file=sys.stderr); return 2
+    print('Claude verifiers: %d/%d' % (count, CFG['claude_verifier_max']))
+    return 10 if count >= CFG['claude_verifier_max'] else 0
+
+
 def cmd_models(_):
     m = CFG["models"]
-    rows = [("lead", m["lead"]), ("verifier", m["verifier"])]
+    rows = [("lead", m["lead"]), ("verifier", m["verifier"]), ("verifier fallback", CFG["verifier_fallback"])]
     rows += [("gpt lane #%d%s" % (n + 1, " (default)" if n == 0 else ""), x) for n, x in enumerate(m["gpt_lanes"])]
     rows += [("gpt lane (refusal-prone)", m["gpt_lane_refusal_prone"]), ("claude lane", m["claude_lane"]),
              ("light lane", m["light_lane"])]
@@ -535,7 +562,7 @@ def cmd_upgrade(a):
 def main():
     a = sys.argv[1:]
     if not a or a[0] in ("-h", "--help"): print(__doc__); return
-    {"quota": lambda _: sys.exit(t3lead_quota.report(CFG)), "task": cmd_task, "progress": cmd_progress, "rule": cmd_rule, "heavy": cmd_heavy, "backup": cmd_backup, "learn": cmd_learn, "status": cmd_status, "init": cmd_init, "models": cmd_models, "remotes": cmd_remotes,
+    {"verifier-capacity": lambda _: sys.exit(cmd_verifier_capacity(_)), "quota": lambda _: sys.exit(t3lead_quota.report(CFG)), "task": cmd_task, "progress": cmd_progress, "rule": cmd_rule, "heavy": cmd_heavy, "backup": cmd_backup, "learn": cmd_learn, "status": cmd_status, "init": cmd_init, "models": cmd_models, "remotes": cmd_remotes,
      "version": cmd_version, "upgrade": cmd_upgrade,
      "lessons": lambda r: [print(f"[{x['kind']}] {x['text']}") for x in lessons(opt(r, "--kind"))]
      }.get(a[0], lambda _: die(__doc__))(a[1:])
