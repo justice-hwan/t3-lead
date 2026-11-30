@@ -163,7 +163,7 @@ def load(use_file=True):
     maximum = raw.get("claude_verifier_max", 3)
     if isinstance(maximum, bool) or not isinstance(maximum, int) or maximum < 1:
         raise ConfigError("claude_verifier_max must be a positive integer")
-    fallback = _pair(raw.get("verifier_fallback", {"instance": "codex_cpa_dev", "model": "gpt-6.1-terra"}), "verifier_fallback")
+    fallback = _pair(raw["verifier_fallback"], "verifier_fallback") if "verifier_fallback" in raw else dict(models["gpt_lanes"][0])
     cpa_url = raw.get("cpa_management_url")
     if cpa_url is not None and (not isinstance(cpa_url, str) or not cpa_url):
         raise ConfigError("cpa_management_url must be a non-empty URL")

@@ -217,6 +217,6 @@ T3 Code에 연결된 다른 컴퓨터에서 레인을 돌리려면, 그 컴퓨�
 
 Codex 훅 이벤트에 네이티브 스레드 ID가 있고 T3 데이터베이스에서 유일하게 연결되면 역할을 등록합니다. 연결이 없으면 레인만 헤더로 판별하며 검증자 규칙은 주입하지 않습니다. 첫 프롬프트에서 연결이 준비되는지는 아직 검증하지 않았습니다.
 
-`claude_verifier_max` 기본값은 3이며 `t3lead verifier-capacity`가 장부와 T3 상태의 검증자 수를 확인합니다. 한도 도달 또는 상태 확인 실패 시 `verifier_fallback`(기본 `codex_cpa_dev` / `gpt-6.1-terra`)을 사용합니다. 동시 리드 간 원자적 예약은 아니므로 동시에 생성하면 상한을 넘을 수 있습니다.
+`claude_verifier_max` 기본값은 3이며 `t3lead verifier-capacity`가 장부와 T3 상태의 검증자 수를 확인합니다. 한도 도달 또는 상태 확인 실패 시 `verifier_fallback`(기본값: 첫 번째 GPT 레인 `gpt_lanes[0]`)을 사용합니다. 동시 리드 간 원자적 예약은 아니므로 동시에 생성하면 상한을 넘을 수 있습니다.
 
 CPA 관리 API가 설정되어 있으면 사용량을 가장 먼저 조회합니다. `t3lead cpa-setup --key-file 경로 --url 주소`로 키를 `~/.config/t3-lead/cpa-management-key`에 권한 0600으로 저장하고 설정에는 경로만 기록합니다. 대화형 `t3lead init`은 CPA 인스턴스에 선택적 설정을 제안하며 `--skip`으로 건너뛸 수 있습니다. CPA 오류 시 HTTP 소스와 로그를 차례로 확인합니다.

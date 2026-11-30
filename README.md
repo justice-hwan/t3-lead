@@ -110,7 +110,7 @@ Every key is optional. A leading `~` in a path means the **real** home directory
 | `claude_quota_url` | none | optional T3 HTTP quota API (version 1); HTTPS or loopback HTTP, with accounts tagged with the Claude verifier instance |
 | `claude_quota_low_percent` | `20` | low threshold for the best account, using its lower session/weekly remaining percentage |
 | `claude_verifier_max` | `3` | maximum concurrent Claude verifiers |
-| `verifier_fallback` | `codex_cpa_dev` / `gpt-6.1-terra` | GPT verifier used when quota is low/exhausted or capacity is full/unknown |
+| `verifier_fallback` | the first GPT lane (`gpt_lanes[0]`) | GPT verifier used when quota is low/exhausted or capacity is full/unknown |
 | `models` | see below | provider instance and model per role |
 | `remotes` | none | other computers (T3 linked environments) that lanes can run on; see below |
 
