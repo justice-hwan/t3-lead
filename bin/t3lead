@@ -24,6 +24,7 @@
   t3lead learn "<one-line lesson>" [--kind K]
   t3lead lessons [--kind K]
   t3lead status                        ~20-line summary for the lead to read after a restart
+  t3lead quota                         Claude quota evidence and status (0/10/20)
   t3lead models                        provider instance / model per role, from config.json (or defaults);
                                        one block per configured remote computer
   t3lead remotes                       remote computers (T3 linked environments) from config.json
@@ -37,7 +38,7 @@
 import json, os, secrets, subprocess, sys, time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
-import t3lead_config, t3lead_heavy
+import t3lead_config, t3lead_heavy, t3lead_quota
 
 try:
     CFG = t3lead_config.load()
@@ -534,7 +535,7 @@ def cmd_upgrade(a):
 def main():
     a = sys.argv[1:]
     if not a or a[0] in ("-h", "--help"): print(__doc__); return
-    {"task": cmd_task, "progress": cmd_progress, "rule": cmd_rule, "heavy": cmd_heavy, "backup": cmd_backup, "learn": cmd_learn, "status": cmd_status, "init": cmd_init, "models": cmd_models, "remotes": cmd_remotes,
+    {"quota": lambda _: sys.exit(t3lead_quota.report(CFG)), "task": cmd_task, "progress": cmd_progress, "rule": cmd_rule, "heavy": cmd_heavy, "backup": cmd_backup, "learn": cmd_learn, "status": cmd_status, "init": cmd_init, "models": cmd_models, "remotes": cmd_remotes,
      "version": cmd_version, "upgrade": cmd_upgrade,
      "lessons": lambda r: [print(f"[{x['kind']}] {x['text']}") for x in lessons(opt(r, "--kind"))]
      }.get(a[0], lambda _: die(__doc__))(a[1:])
