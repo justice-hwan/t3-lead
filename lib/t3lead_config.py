@@ -183,6 +183,18 @@ def load(use_file=True, recover_models=False):
         if not recover_models: raise
         invalid_models.append('verifier_fallback')
         fallback = dict(models['gpt_lanes'][0])
+    try:
+        lead_fallback = _pair(raw["lead_fallback"], "lead_fallback") if "lead_fallback" in raw else dict(models["gpt_lanes"][0])
+    except ConfigError:
+        if not recover_models: raise
+        invalid_models.append('lead_fallback')
+        lead_fallback = dict(models['gpt_lanes'][0])
+    lead_thresholds = {}
+    for key, default in (("lead_quota_session_percent", 10), ("lead_quota_weekly_percent", 5)):
+        value = raw.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 100:
+            raise ConfigError("%s must be between 0 and 100" % key)
+        lead_thresholds[key] = value
     cpa_url = raw.get("cpa_management_url")
     if cpa_url is not None and (not isinstance(cpa_url, str) or not cpa_url):
         raise ConfigError("cpa_management_url must be a non-empty URL")
@@ -220,6 +232,8 @@ def load(use_file=True, recover_models=False):
         "claude_quota_low_percent": threshold,
         "claude_verifier_max": maximum,
         "verifier_fallback": fallback,
+        "lead_fallback": lead_fallback,
+        **lead_thresholds,
         "models": models,
         "invalid_models": invalid_models,
         "remotes": remotes,
@@ -242,7 +256,7 @@ def check_instance_homes(cfg):
     except Exception as e:
         return ["cannot read T3 settings %s: %s; instance homes not checked" % (path, e)], []
     m = cfg["models"]
-    used = [m["lead"], m["verifier"], cfg["verifier_fallback"], *m["gpt_lanes"], m["gpt_lane_refusal_prone"], m["claude_lane"], m["light_lane"]]
+    used = [m["lead"], m["verifier"], cfg["verifier_fallback"], cfg["lead_fallback"], *m["gpt_lanes"], m["gpt_lane_refusal_prone"], m["claude_lane"], m["light_lane"]]
     claude = {os.path.realpath(x) for x in cfg["claude_settings"]}
     codex = {os.path.realpath(x) for x in cfg["codex_homes"]}
     seen = set()

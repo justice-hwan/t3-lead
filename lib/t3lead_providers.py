@@ -26,13 +26,16 @@ def discover(path):
 
 
 def warnings(cfg, providers):
-    rows = dict(cfg['models']); rows['verifier_fallback'] = cfg['verifier_fallback']
+    rows = dict(cfg['models']); rows['verifier_fallback'] = cfg['verifier_fallback']; rows['lead_fallback'] = cfg.get('lead_fallback', cfg['models']['gpt_lanes'][0])
     result = []
     for role, values in rows.items():
         for row in values if isinstance(values, list) else [values]:
             name = row['instance']; provider = providers.get(name)
             if provider is None: result.append('WARNING: %s: unknown instance %s' % (role, name))
             elif not provider['enabled']: result.append('WARNING: %s: disabled instance %s' % (role, name))
+            elif not provider['cpa']:
+                alternatives = sorted(n for n, p in providers.items() if p['enabled'] and p['cpa'] and p['driver'] == provider['driver'])
+                if alternatives: result.append('WARNING: %s: non-CPA instance %s; CPA available: %s' % (role, name, ', '.join(alternatives)))
     return result
 
 

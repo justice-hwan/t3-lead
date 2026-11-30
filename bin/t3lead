@@ -457,7 +457,7 @@ def set_models(role, instance, models, append=False):
         with open(path, encoding='utf-8') as f: raw = json.load(f)
     else: raw = {}
     rows = [{'instance': instance, 'model': model} for model in models]
-    if role == 'verifier_fallback': raw[role] = rows[0]
+    if role in ('verifier_fallback', 'lead_fallback'): raw[role] = rows[0]
     else:
         if not isinstance(raw.get('models'), dict): raw['models'] = {}
         if append:
@@ -470,7 +470,7 @@ def cmd_models(args):
     if args and args[0] == 'set':
         a = args[1:]; force = '--force' in a; append = '--append' in a
         a = [x for x in a if x not in ('--force', '--append')]
-        if len(a) < 3 or a[0] not in t3lead_config.MODEL_KEYS + ['verifier_fallback'] or (a[0] != 'gpt_lanes' and len(a) != 3) or not all(a):
+        if len(a) < 3 or a[0] not in t3lead_config.MODEL_KEYS + ['verifier_fallback', 'lead_fallback'] or (a[0] != 'gpt_lanes' and len(a) != 3) or not all(a):
             die('models set ROLE INSTANCE MODEL [MODEL ...] [--force]')
         role, instance, *models = a
         if append and role != 'gpt_lanes': die('--append is only valid for gpt_lanes')
@@ -485,7 +485,7 @@ def cmd_models(args):
         print('\n'.join(warns) if warns else 'all configured model instances are known and enabled')
         return
     m = CFG["models"]
-    rows = [("lead", m["lead"]), ("verifier", m["verifier"]), ("verifier fallback", CFG["verifier_fallback"])]
+    rows = [("lead", m["lead"]), ("lead fallback", CFG["lead_fallback"]), ("verifier", m["verifier"]), ("verifier fallback", CFG["verifier_fallback"])]
     rows += [("gpt lane #%d%s" % (n + 1, " (default)" if n == 0 else ""), x) for n, x in enumerate(m["gpt_lanes"])]
     rows += [("gpt lane (refusal-prone)", m["gpt_lane_refusal_prone"]), ("claude lane", m["claude_lane"]),
              ("light lane", m["light_lane"])]

@@ -59,6 +59,16 @@ class ProvidersTest(unittest.TestCase):
         self.assertEqual(self.cli('models', 'set', 'verifier_fallback', 'codex_cpa_dev', 'model').returncode, 0)
         self.assertNotIn('invalid model row', self.cli('models', 'check').stdout)
 
+    def test_lead_fallback_and_non_cpa_warning(self):
+        self.assertIn('lead fallback', self.cli('models').stdout)
+        self.assertIn('codex / gpt-6.1-terra', self.cli('models').stdout)
+        self.assertIn('non-CPA instance claudeAgent', self.cli('models', 'check').stdout)
+        self.assertEqual(self.cli('models', 'set', 'lead_fallback', 'codex_cpa_dev', 'custom').returncode, 0)
+        self.assertEqual(json.loads(self.path.read_text())['lead_fallback']['model'], 'custom')
+        self.assertIn('codex_cpa_dev / custom', self.cli('models').stdout)
+        self.assertEqual(self.cli('models', 'set', 'lead_fallback', 'missing', 'custom', '--force').returncode, 0)
+        self.assertIn('lead_fallback: unknown instance missing', self.cli('models', 'check').stdout)
+
     def test_atomic_failure_preserves_original(self):
         before = self.path.read_text()
         with patch.object(p.os, 'replace', side_effect=OSError('failed')):
