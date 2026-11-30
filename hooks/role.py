@@ -17,7 +17,8 @@
   nothing. With a thread ID the lane is recorded like any other; without one (Codex) the pair is checked
   on every prompt.
 """
-import hashlib, json, os, re, sqlite3, sys, time
+import hashlib, json, os, re, sqlite3, sys, time, subprocess, fcntl
+import datetime
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
 import t3lead_config
@@ -106,7 +107,76 @@ def log(rec):
         pass
 
 
+def lead_decision(rows, session_limit, weekly_limit):
+    """Each account must have at least one constrained window, with a known reset."""
+    resets = []
+    if not rows: return None
+    now = datetime.datetime.now(datetime.timezone.utc)
+    for _label, windows in rows:
+        blocked = []
+        for kind, limit in (("session", session_limit), ("weekly", weekly_limit)):
+            remaining, reset = windows[kind]
+            if remaining <= limit:
+                if not isinstance(reset, str): return None
+                parsed = datetime.datetime.fromisoformat(reset.replace('Z', '+00:00'))
+                if parsed.tzinfo is None or parsed <= now: return None
+                blocked.append(parsed.isoformat())
+        if not blocked: return None
+        resets.extend(blocked)
+    return sorted(set(resets))
+
+
+def quota_worker():
+    import copy, t3lead_quota, t3lead_providers
+    cfg = copy.deepcopy(CFG)
+    cfg['models']['verifier'] = cfg['models']['lead']
+    providers = t3lead_providers.discover(cfg['t3_settings'])
+    lead = providers.get(cfg['models']['lead']['instance'], {})
+    result = (t3lead_quota.read_cpa(cfg) if lead.get('cpa') else None) or t3lead_quota.read_accounts(cfg)
+    if not result: return
+    resets = lead_decision(result[0], cfg['lead_quota_session_percent'], cfg['lead_quota_weekly_percent'])
+    print(json.dumps({'resets': resets}))
+
+
+def lead_warning(tid):
+    """Best-effort, bounded quota lookup and serialized window deduplication."""
+    try:
+        os.makedirs(ROLES, exist_ok=True)
+        name = hashlib.sha256((tid + CFG['models']['lead']['instance']).encode()).hexdigest()[:32]
+        path = os.path.join(ROLES, 'lead-quota-' + name + '.json')
+        with open(path + '.lock', 'a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try:
+                with open(path) as f: state = json.load(f)
+            except (OSError, ValueError): state = {}
+            now = time.time()
+            if now - state.get('checked', 0) >= 300 or now < state.get('checked', 0):
+                result = subprocess.run([sys.executable, os.path.realpath(__file__), '--quota-worker'],
+                                        capture_output=True, text=True, timeout=2, check=True)
+                data = json.loads(result.stdout)
+                state.update(checked=now, resets=data['resets'])
+            resets = state.get('resets')
+            warning = None
+            if resets and resets != state.get('warned'):
+                fallback = CFG['lead_fallback']
+                warning = ("Claude is about to run out. Tell the owner once in their language, in plain words, "
+                    "including the reset time(s) %s, and ask whether they want to switch this thread in T3's "
+                    "model picker to lead_fallback (%s / %s). The owner must switch it; never switch it yourself."
+                    % (', '.join(resets), fallback['instance'], fallback['model']))
+                state['warned'] = resets
+            tmp = path + '.tmp' + str(os.getpid())
+            with open(tmp, 'w') as f: json.dump(state, f)
+            os.replace(tmp, path)
+            return warning
+    except Exception:
+        return None
+
+
 def main():
+    if len(sys.argv) == 2 and sys.argv[1] == '--quota-worker':
+        try: quota_worker()
+        except Exception: pass
+        return
     if len(sys.argv) == 3 and sys.argv[1] == "--register-lead":
         print(json.dumps(write_role(sys.argv[2], "lead", None), ensure_ascii=False))
         return
@@ -159,6 +229,11 @@ def main():
         role = None  # without a thread ID its children cannot find it, so never act as a verifier
     entry["role"] = role
     log(entry)
+    if role == "lead" and tid and not CFG_ERROR:
+        warning = lead_warning(tid)
+        if warning:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": warning}}, ensure_ascii=False))
+        return
     rules = {"lane": "lane.md", "verifier": "verifier.md"}.get(role)
     if not rules:
         return
