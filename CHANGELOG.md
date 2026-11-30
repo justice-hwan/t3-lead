@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+- Resuming after a T3 server restart (running sessions stop without any notification): new `t3lead progress <id> "<line>"` that verifiers and lanes write at each milestone; `t3lead status` shows each working request's verifier thread and last progress line; a lead skill section "After a T3 restart" (check, then `Request <id>: resume after restart` to the verifier, or a continuation brief); verifier rule 8 on how to resume. Remote computers are now verifier rule 9; lane briefs start with `Request <t-xxxx>`.
+- Medium work: one verifier with `Splitting into lanes: none, do it yourself`, checked directly by the lead; backup alarm still required.
+- Verifier rule 3 and lane rule 6: a change to a limit, format or storage is done only after a full-size test all the way to where the data is stored.
+- Lane rule 8: also covers `*password*`, `*passwd*`, `*account*` files; secrets never go in command arguments, URLs, logs or browser snapshots/screenshots, only into a variable inside a script. Lane rule 10 is progress lines; heavy resources is now rule 11.
+- Lead skill: compute weekdays and date differences with `date`.
 - Lead skill: how to add conditions to a request already in progress (`t3_thread_send` with `mode:"auto"`; a waiting verifier rejects `steer`); logged-in accounts count as shared resources between requests (new `Accounts:` brief field); examples of what the lead may do itself.
 - Lane rules 8 and 9: never print files that may hold secrets in full (key names or masked values only; report any accidental exposure, which the verifier always passes on), and on logged-in pages click by element reference and never near sign-out/delete unless asked. Heavy resources is now lane rule 10.
 - Lane rule 7: check and capture public pages in a private (incognito) browser profile; the logged-in default profile only for named logged-in work.

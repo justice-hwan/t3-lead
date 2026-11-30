@@ -146,6 +146,7 @@ t3lead task move <id> <state> [--note N] [--verifier THREAD] [--where R]
         --where: remote computer that runs the lanes (a name from `t3lead remotes`; `-` clears it)
 t3lead task list [--all]                    unfinished requests (default) / all
 t3lead task show <id>                       full JSON of one request
+t3lead progress <id> ["<line>"]            record / print a request's progress lines (for resuming after a T3 restart)
 t3lead rule add [--shared] "<rule>"         add an owner rule (--shared: all computers); the hook injects every rule
                                             into every verifier and lane
 t3lead rule list | rm S<n>|L<n> | sync      list owner rules / remove one / pull and push the shared rules

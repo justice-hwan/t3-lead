@@ -146,6 +146,7 @@ t3lead task move <id> <상태> [--note N] [--verifier THREAD] [--where R]
         --where: 레인을 돌리는 원격 컴퓨터(`t3lead remotes`의 이름; `-`는 해제)
 t3lead task list [--all]                    끝나지 않은 요청(기본) / 전체
 t3lead task show <id>                       요청 하나의 전체 JSON
+t3lead progress <id> ["<한 줄>"]           요청의 진행 기록 남기기 / 보기 (T3 재시작 뒤 이어받기용)
 t3lead rule add [--shared] "<규칙>"         소유자 규칙 추가(--shared: 모든 컴퓨터 공용). 훅이 모든 규칙을
                                             업무 확인 세션과 레인마다 넣음
 t3lead rule list | rm S<n>|L<n> | sync      규칙 목록 / 하나 삭제 / 공용 규칙 받기·올리기

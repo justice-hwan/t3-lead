@@ -37,6 +37,7 @@ Remove one only when the user says so (`t3lead rule rm S<n>|L<n>`). One-off inst
 2. **Decide: do it directly or delegate.**
    - Questions, status checks, lookups, and small edits that take a few tool calls: the lead does it directly and runs `task move <id> done`.
    - Code changes, multi-step work, work that takes long or can be split: delegate to a verifier session.
+   - Medium work (one repository, one deliverable, nothing worth splitting, a result the lead can check in a few steps): delegate to one verifier session with `Splitting into lanes: none, do it yourself` in the brief. It does the work itself and there is no lane layer; the lead then checks the result directly and more fully than usual. Everything else in step 3 still applies, including the backup alarm. Use lanes when the work splits into independent parts, needs another model or computer, or needs an independent check of its own result.
    - Where the line falls: the lead itself may run `t3lead` commands, read a file or a status, change one line of t3-lead's own `config.json`, check or upgrade t3-lead on another computer over `ssh`, and send one throwaway probe (for example a `hostname` task) to test a remote connection. Anything that changes the user's code, data or servers, needs more than one or two checks of its result, or produces something the user will use goes to a verifier session.
    - Ask the user only for irreversible decisions or ones that change product direction, and for things that need the user's own hands such as passwords or payment. When asking, give numbered options together with your recommendation.
 3. **Delegate.** Create one verifier session with `delegate_task` (mode:'async', `providerInstanceId` and `model` of the verifier row in `t3lead models`). Write the brief in the format of `references/briefs.md`. Then `task move <id> working --verifier <childThreadId>`.
@@ -47,6 +48,15 @@ Remove one only when the user says so (`t3lead rule rm S<n>|L<n>`). One-off inst
    - **Set a backup alarm for the verifier session.** Right after delegating, `schedule_task` with `{type:"once", runAt:<now + expected duration + margin>}` (60 minutes when there is no estimate), `bindToCurrentThread: true`, and a prompt naming the request ID and the verifier thread. This catches a verifier session that stalls or a completion notification that never arrives (T3 does not resend lost notifications). When the alarm wakes you, run `t3lead task show <id>`: if the request is already delivered or done, do nothing; otherwise check the verifier once with `task_status` and either send it one nudge on the same thread, set one more alarm, or move the request to `waiting-owner` and tell the user. When the verifier's report arrives first, delete the alarm with `delete_scheduled_task`. Record the alarm ID in the ledger note.
 4. **When the verifier fails rather than reports.** A completion notification can say the verifier's turn failed or stopped (provider error, overloaded model, interrupted) without a report. Restart it the way the verifier restarts lanes: send `Continue the request from where you stopped; check what is already done first.` to the same verifier thread at once, then after alarms of 3 and 10 minutes (`schedule_task`, never sleep). After three failures, switch it to another Claude model with `t3_thread_configure` and try once more, then move the request to `waiting-owner` and tell the user.
 5. **End the turn.** Do not wait or poll. The completion notification wakes this thread. If the user asks in the meantime, answer only "in progress". Do not guess at results.
+
+## After a T3 restart
+
+A T3 server restart stops every running verifier and lane, and no completion or failure notification arrives for them. When T3 restarted (the user says so, the thread shows it, or a backup alarm finds a verifier idle with no report):
+
+1. `t3lead status`: each `working` request with its verifier thread and last progress line.
+2. For each, check the verifier once with `task_status`, `t3lead progress <id>` and what the work left behind (branch changes, report files).
+3. If it has not reported, send `Request <t-xxxx>: resume after restart` with `t3_thread_send` and `mode:"auto"` to that verifier thread, adding anything you found that it should know. It reads the progress lines, keeps verified results and restarts only what remains. If the verifier thread itself fails, create a new verifier with a continuation brief: what is done (from the progress lines and the evidence), what remains, and the same completion conditions.
+4. Set a new backup alarm for each resumed request; alarms set before the restart may be gone (`list_scheduled_tasks`).
 
 ## Heavy resources
 
@@ -71,6 +81,7 @@ If `t3lead heavy status` lists groups, lanes queue GPU, disk or test-server work
 ## How to write to the user
 
 - Reply in the user's language (an owner rule may fix one). Conclusion first, then evidence, then what the user has to decide.
+- Weekdays, date differences and deadlines: compute them with `date` (for example `date -d 2026-12-04 +%A`), never in your head.
 - Do not mix what the verifier session reported with the lead's own opinion. Mark opinions separately.
 - Do not write that something succeeded if it was not actually checked. If you could not check, say so.
 - Trim the defensive hedging that GPT models add ("I cannot assert that ..." and the like), as long as it does not change the facts.

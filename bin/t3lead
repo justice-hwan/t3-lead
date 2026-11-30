@@ -8,6 +8,9 @@
         --where: which remote computer runs the lanes (a name from `t3lead remotes`); `--where -` clears it
   t3lead task list [--all]             unfinished requests (default) / all requests
   t3lead task show <id>
+  t3lead progress <id> "<one line>"      append a progress line for a request (verifiers and lanes, as they go),
+                                          so the work can be resumed after a T3 restart
+  t3lead progress <id> [--all]           print that request's progress lines (last 20 / all)
   t3lead rule add [--shared] "<rule>"    add a standing user rule; the hook injects every rule into all
                                           verifiers and lanes. --shared: the private shared-rules repository
                                           (owner_rules_dir, all computers); default: this computer only
@@ -222,6 +225,33 @@ def cmd_task(a):
         die("task add|move|list|show")
 
 
+PROGRESS = os.path.join(STATE, "progress")
+
+
+def progress_lines(tid):
+    try:
+        with open(os.path.join(PROGRESS, tid + ".log")) as f: return f.read().splitlines()
+    except OSError: return []
+
+
+def cmd_progress(a):
+    show_all = "--all" in a; a = [x for x in a if x != "--all"]
+    if not a or not a[0].startswith("t-") or "/" in a[0]: die('progress <t-id> ["<one line>"]')
+    tid, text = a[0], " ".join(a[1:]).strip()
+    if not text:
+        ls = progress_lines(tid)
+        for line in (ls if show_all else ls[-20:]): print(line)
+        if not ls: print("no progress lines for %s" % tid)
+        return
+    if not os.path.exists(os.path.join(TASKS, tid + ".json")):
+        print("note: %s is not in this computer's ledger (fine for a remote lane)" % tid, file=sys.stderr)
+    who = os.environ.get("T3CODE_THREAD_ID", "")[-12:] or "pid %d" % os.getpid()
+    os.makedirs(PROGRESS, exist_ok=True)
+    with open(os.path.join(PROGRESS, tid + ".log"), "a") as f:
+        f.write("%s %s %s\n" % (now()[5:16], who, text.replace("\n", " ")[:500]))
+    print("recorded")
+
+
 def rule_sets():
     return t3lead_config.owner_rule_sets(CFG)
 
@@ -355,6 +385,12 @@ def cmd_status(_):
         if t not in first:
             last = t["history"][-1]
             print(f"  {t['id']} {t['state']} (last {last[0][5:16]}{' ' + last[2][:30] if last[2] else ''}): {at(t)}{t['text'][:45]}")
+            if t["state"] == "working":
+                if t.get("verifier"): print(f"      verifier {t['verifier']}")
+                pl = progress_lines(t["id"])
+                if pl: print(f"      progress ({len(pl)}): {pl[-1][:90]}")
+    if any(t["state"] == "working" for t in opn):
+        print("after a T3 restart: completion notifications for these never arrive; check each verifier (task_status) and resume")
     if CFG["state_remote"]:
         if not backup_ready(): print("state backup: configured but not initialised (`t3lead backup --init`)")
         else:
@@ -498,7 +534,7 @@ def cmd_upgrade(a):
 def main():
     a = sys.argv[1:]
     if not a or a[0] in ("-h", "--help"): print(__doc__); return
-    {"task": cmd_task, "rule": cmd_rule, "heavy": cmd_heavy, "backup": cmd_backup, "learn": cmd_learn, "status": cmd_status, "init": cmd_init, "models": cmd_models, "remotes": cmd_remotes,
+    {"task": cmd_task, "progress": cmd_progress, "rule": cmd_rule, "heavy": cmd_heavy, "backup": cmd_backup, "learn": cmd_learn, "status": cmd_status, "init": cmd_init, "models": cmd_models, "remotes": cmd_remotes,
      "version": cmd_version, "upgrade": cmd_upgrade,
      "lessons": lambda r: [print(f"[{x['kind']}] {x['text']}") for x in lessons(opt(r, "--kind"))]
      }.get(a[0], lambda _: die(__doc__))(a[1:])

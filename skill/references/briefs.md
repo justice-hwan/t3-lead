@@ -13,7 +13,7 @@ Completion conditions (things you can check directly):
 - <e.g. a PR is open and CI is green>
 - <e.g. file X contains Y>
 Scope: <repositories/folders you may touch>, must not touch: <...>
-Splitting into lanes: <independent tasks that can be split / tasks that need an order>, lanes that edit the same repository get isolation:"worktree"
+Splitting into lanes: <independent tasks that can be split / tasks that need an order>, lanes that edit the same repository get isolation:"worktree"; or "none, do it yourself" for medium work
 Accounts: <logged-in accounts, pages or conversations this request may write to; "none" if it only reads>   (other requests stay off them until this one is delivered)
 where: <remote name from `t3lead remotes`; omit for this computer>   (only when the user named that computer or agreed to it; say where on that computer the work happens)
 Notes: <related files, earlier lessons (t3lead lessons), user preferences>
@@ -23,6 +23,7 @@ Report: once, after verifying every lane. Conclusion, evidence (files, commands,
 ## Verifier session → lane
 
 ```
+Request <t-xxxx>
 <lane ID>: <one line: the task you own>
 
 To do: <concretely>
