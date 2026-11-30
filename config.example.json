@@ -90,5 +90,7 @@
   "verifier_fallback": {
     "instance": "codex_cpa_dev",
     "model": "gpt-6.1-terra"
-  }
+  },
+  "cpa_management_url": null,
+  "cpa_management_key_file": null
 }

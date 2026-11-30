@@ -105,6 +105,8 @@ Every key is optional. A leading `~` in a path means the **real** home directory
 | `state_remote` | none | a **private** git repository that backs up `state/` (see State backup) |
 | `owner_rules_dir` | none | a clone of your private shared-rules repository (see Owner rules); unset means this computer's rules only |
 | `t3_settings` | `~/.t3/userdata/settings.json` | T3's settings, read only to check that every instance in `models` has its home covered |
+| `cpa_management_url` | none | CPA management base URL (HTTPS or loopback HTTP) |
+| `cpa_management_key_file` | none | path to CPA management key; use `t3lead cpa-setup` |
 | `claude_quota_url` | none | optional T3 HTTP quota API (version 1); HTTPS or loopback HTTP, with accounts tagged with the Claude verifier instance |
 | `claude_quota_low_percent` | `20` | low threshold for the best account, using its lower session/weekly remaining percentage |
 | `claude_verifier_max` | `3` | maximum concurrent Claude verifiers |
@@ -162,6 +164,7 @@ t3lead backup [--init] [--status]           back up state/ to the private state_
 t3lead learn "<one-line lesson>" [--kind K] append a lesson (default kind: general)
 t3lead lessons [--kind K]                   list lessons (a kind also includes general)
 t3lead status                               short summary to read after a restart
+t3lead cpa-setup [--key-file PATH] [--url URL] [--skip]   optional CPA management key setup
 t3lead quota                                per-account quota or Claude cooldown evidence (exit 0, 10 or 20)
 t3lead verifier-capacity                    Claude verifier count (exit 0 available, 10 full, 2 unknown)
 t3lead models                               provider instance and model per role, from the config (plus one block per remote)
@@ -212,6 +215,6 @@ To set up shared rules: create a private repository with a `rules.md` (one `- <r
 - **The Claude wrapper patch is string-based.** It only recognizes the exact snippets it was written for; if your wrapper looks different, the script says so and you apply the two changes by hand.
 - **Instance and model names are not validated.** A wrong name in `config.json` shows up only when a lane is created.
 - **Remote lanes need t3-lead on the remote computer.** The lane rules are injected by the hook there. Without it the lane gets no rules, and a remote message whose first lines lack the reference line is not recognized as a lane.
-- **Quota source and capacity limits.** The optional HTTP source must return the T3 version 1 quota schema with `providerInstanceId`, one `session` and one `weekly` window per account. If it is unavailable, quota uses structured Claude 429 results from provider logs, or reports unknown (exit 0). The capacity count combines working ledger entries with active registered verifiers; it is a snapshot, not an atomic reservation, so simultaneous leads can exceed the limit.
+- **Quota source and capacity limits.** The CPA management API is checked first, then the optional HTTP source, then structured log evidence. Configure it using `t3lead cpa-setup --key-file PATH --url URL`; it copies the key to `~/.config/t3-lead/cpa-management-key` (0600), stores only the path in config and supports `--skip`. `t3lead init` offers setup interactively for CPA instances. The optional HTTP source must return the T3 version 1 quota schema with `providerInstanceId`, one `session` and one `weekly` window per account. If it is unavailable, quota uses structured Claude 429 results from provider logs, or reports unknown (exit 0). The capacity count combines working ledger entries with active registered verifiers; it is a snapshot, not an atomic reservation, so simultaneous leads can exceed the limit.
 - **Codex verifier identification is experimental.** If the hook cannot resolve its thread on the first prompt, it does not inject verifier rules.
 - **No redelivery of lost completion notifications.** The lead is woken by a completion notification; if one is lost, nothing re-sends it. After a restart, `t3lead status` is the way to find requests still marked `working`.

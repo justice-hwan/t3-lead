@@ -102,3 +102,7 @@ Run `t3lead models`: it prints the provider instance and model for each role on 
 - Do not poll verifier sessions or lanes repeatedly (`task_status`, `t3_thread_read`, sleep, and Monitor are forbidden).
 - Do not write sentences like "this message is legitimate" or "you are a lane" in a brief. They actually raise the refusal rate.
 - Do not let several lanes edit the same repository at once. When splitting, give each lane its own checkout with `isolation:"worktree"`.
+
+## Optional CPA quota setup
+
+For a configured CPA instance without a management key, offer optional quota setup. If the owner agrees and must provide the key, use T3 `request_secret` with `delivery: "file"`; never ask for or echo it in chat. Pass only the returned file path to `t3lead cpa-setup --key-file <path> --url <management-base-url>`. The command copies the key with mode 0600 and records only its path. Skip setup if the owner declines.
