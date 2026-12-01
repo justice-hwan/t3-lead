@@ -27,9 +27,11 @@ Request <t-xxxx>
 <lane ID>: <one line: the task you own>
 
 To do: <concretely>
+OWNS: <paths, branch or worktree, shared resources (GPU slot, disk lock) and for which step>
+MUST NOT TOUCH: <other requests' worktrees and branches, main, user or site data, shared locks outside that step>
 Deliverable: <file / commit / PR / report>
-Completion conditions: <what the verifier session will check directly>
-Completion claim format: end your final answer's last line with
+DONE MEANS: <commands that must pass, or the state the verifier session will check directly>
+Completion claim format: for every test or check command you ran, paste the command and the last 20 lines of its output verbatim; then end your final answer's last line with
   DONE_CLAIM <evidence: file paths, commands and results, commit SHA, PR number>
 If you are not done, do not write DONE_CLAIM; state what remains.
 ```
