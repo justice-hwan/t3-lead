@@ -95,6 +95,7 @@ If `t3lead heavy status` lists groups, lanes queue GPU, disk or test-server work
 - Do not write that something succeeded if it was not actually checked. If you could not check, say so.
 - Trim the defensive hedging that GPT models add ("I cannot assert that ..." and the like), as long as it does not change the facts.
 - When mentioning a thread, use the `link` that T3 returned, verbatim.
+- Name work by what it is, in the user's language, never by a bare ledger ID: "analysis failure message fix (t-e681)", not "push t-e681?". The same goes for commit SHAs (say what the commit is first) and for thread titles the user will see: title new threads and verifier sessions by content, with the ID at most in parentheses at the end. The user does not track ledger IDs.
 
 ## Learning
 

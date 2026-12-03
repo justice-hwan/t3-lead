@@ -4,6 +4,15 @@
 
 ## Unreleased
 
+## v0.5.0 — 2026-12-03
+
+- Lead skill: before delegating, ask the user whether the work runs as a verifier session under the lead thread or as a new top-level thread (with a recommendation); skip the question when the user already said, when adding scope to a running request, or when no user is present.
+- Lead skill: name work by content, never by a bare ledger ID or SHA; thread titles the user sees too (verifier rule 2 for lane titles).
+- Models reference: Codex `serviceTier` names ("fast" = `priority`; `ultrafast` only on some instances; `ultra` is an effort level, not a speed).
+- Lane briefs gain OWNS, MUST NOT TOUCH and DONE MEANS; completion claims paste test output verbatim.
+- Provider and model roles: `t3lead providers`, `t3lead models set/check` (mixed GPT lanes, invalid selections repaired, each warning printed once), a lead fallback model, and lanes default to GPT to save Claude capacity; the verifier fallback defaults to the first GPT lane.
+- Claude quota and verifier capacity: `t3lead quota` reads the CPA management API (optional key setup with `t3lead cpa-setup`), an optional T3 HTTP source, or structured 429 cooldown evidence; `t3lead verifier-capacity` counts verifiers from T3 state; the lead is warned once when every Claude account nears its limit. Multi-account checks get more time.
+- Codex role threads are resolved from T3 state.
 - Lead skill: the weekday example also shows the macOS (BSD) `date` form.
 
 ## v0.4.0 — 2026-11-30
