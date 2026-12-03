@@ -486,17 +486,18 @@ def cmd_models(args):
         return
     m = CFG["models"]
     rows = [("lead", m["lead"]), ("lead fallback", CFG["lead_fallback"]), ("verifier", m["verifier"]), ("verifier fallback", CFG["verifier_fallback"])]
-    rows += [("gpt lane #%d%s" % (n + 1, " (default)" if n == 0 else ""), x) for n, x in enumerate(m["gpt_lanes"])]
-    rows += [("gpt lane (refusal-prone)", m["gpt_lane_refusal_prone"]), ("claude lane", m["claude_lane"]),
-             ("light lane", m["light_lane"])]
+    claude_first = CFG.get("lane_default", "gpt") == "claude"
+    rows += [("gpt lane #%d%s" % (n + 1, " (default)" if n == 0 and not claude_first else ""), x) for n, x in enumerate(m["gpt_lanes"])]
+    rows += [("gpt lane (refusal-prone)", m["gpt_lane_refusal_prone"]),
+             ("claude lane" + (" (default)" if claude_first else ""), m["claude_lane"]), ("light lane", m["light_lane"])]
     w = max(len(r[0]) for r in rows)
     for name, x in rows:
         print(f"{name:<{w}}  {x['instance']} / {x['model']}")
     for name, r in CFG["remotes"].items():
         mm = r["models"]
-        rr = [("gpt lane #%d%s" % (n + 1, " (default)" if n == 0 else ""), x) for n, x in enumerate(mm["gpt_lanes"])]
-        rr += [("gpt lane (refusal-prone)", mm["gpt_lane_refusal_prone"]), ("claude lane", mm["claude_lane"]),
-               ("light lane", mm["light_lane"])]
+        rr = [("gpt lane #%d%s" % (n + 1, " (default)" if n == 0 and not claude_first else ""), x) for n, x in enumerate(mm["gpt_lanes"])]
+        rr += [("gpt lane (refusal-prone)", mm["gpt_lane_refusal_prone"]),
+               ("claude lane" + (" (default)" if claude_first else ""), mm["claude_lane"]), ("light lane", mm["light_lane"])]
         print(f"\nremote {name}" + (f" ({r['label']})" if r["label"] else "") + ":")
         for (label, x), key in zip(rr, ["gpt_lanes"] * len(mm["gpt_lanes"]) + ["gpt_lane_refusal_prone", "claude_lane", "light_lane"]):
             note = "" if key in r["own_models"] else "  (same as local)"

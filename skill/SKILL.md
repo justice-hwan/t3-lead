@@ -103,7 +103,7 @@ When something gets stuck or fails, do not just work around it; leave one line: 
 
 ## Models and instances
 
-Run `t3lead models`: it prints the provider instance and model for each role on this machine (from `config.json`; defaults if there is none). Never copy instance or model names from memory; use that output. See `references/models.md` for what each role is for. In short: verifier sessions normally use Claude, with the GPT verifier fallback when quota is low or exhausted or the verifier limit is reached. GPT lanes use the Codex harness, default lane first. A Claude lane also requires the quota and capacity checks and a brief explaining why GPT cannot do the work. Codex verifier thread identification is experimental; check the role registration and injected rules when using the fallback.
+Run `t3lead models`: it prints the provider instance and model for each role on this machine (from `config.json`; defaults if there is none). Never copy instance or model names from memory; use that output. See `references/models.md` for what each role is for. In short: verifier sessions normally use Claude, with the GPT verifier fallback when quota is low or exhausted or the verifier limit is reached. GPT lanes use the Codex harness, default lane first. When `lane_default` is `"claude"` in `config.json` (the owner's choice), lanes default to the Claude lane instead, with GPT as the fallback; `t3lead models` marks the default row. A Claude lane also requires the quota and capacity checks and a brief explaining why GPT cannot do the work. Codex verifier thread identification is experimental; check the role registration and injected rules when using the fallback.
 
 ## What not to do
 

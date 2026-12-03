@@ -102,6 +102,7 @@ Every key is optional. A leading `~` in a path means the **real** home directory
 | `heavy_groups` | none | heavy-resource queues on this computer, `{"gpu": 1, "cpu": 2}` (group name → slots); see Heavy resources |
 | `heavy_max_load` | none | also hold a heavy command while the 1-minute load average is above this percentage of the CPU count (e.g. `80`) |
 | `heavy_wait_alert_min` | `10` | a heavy wait longer than this is recorded in `state/heavy/events.jsonl` and shown by `t3lead status` |
+| `lane_default` | `"gpt"` | which lanes verifiers create by default: `"gpt"` (GPT lanes, Claude only when the brief explains why) or `"claude"` (Claude lanes after the quota and capacity checks, GPT when Claude is low or the work needs it). `t3lead models` marks the default row |
 | `state_remote` | none | a **private** git repository that backs up `state/` (see State backup) |
 | `owner_rules_dir` | none | a clone of your private shared-rules repository (see Owner rules); unset means this computer's rules only |
 | `t3_settings` | `~/.t3/userdata/settings.json` | T3's settings, read only to check that every instance in `models` has its home covered |

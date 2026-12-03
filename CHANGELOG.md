@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+## v0.5.1 — 2026-12-03
+
+- New `lane_default` setting (`"gpt"` default, or `"claude"`): verifier rule 5 then defaults lanes to the Claude lane after the quota and capacity checks and falls back to GPT lanes when Claude is low or the work needs GPT. `t3lead models` marks the default row.
+
 ## v0.5.0 — 2026-12-03
 
 - Lead skill: before delegating, ask the user whether the work runs as a verifier session under the lead thread or as a new top-level thread (with a recommendation); skip the question when the user already said, when adding scope to a running request, or when no user is present.

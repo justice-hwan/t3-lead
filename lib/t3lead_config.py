@@ -163,6 +163,9 @@ def load(use_file=True, recover_models=False):
     models = _models(m, "models", DEFAULT_MODELS)
     remotes = _remotes(raw, models)
 
+    lane_default = raw.get("lane_default", "gpt")
+    if lane_default not in ("gpt", "claude"):
+        raise ConfigError('lane_default must be "gpt" or "claude"')
     hg = raw.get("heavy_groups") or {}
     if not isinstance(hg, dict) or not all(re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]*$", k) and isinstance(v, int)
                                            and not isinstance(v, bool) and v >= 1 for k, v in hg.items()):
@@ -238,6 +241,7 @@ def load(use_file=True, recover_models=False):
         "invalid_models": invalid_models,
         "remotes": remotes,
         "heavy_groups": dict(hg),
+        "lane_default": lane_default,
     }
 
 
@@ -359,8 +363,11 @@ def template_vars(cfg):
 def render(text, cfg):
     """Replace {{name}} placeholders; an unknown placeholder is left as written.
     A {{#remotes}}...{{/remotes}} block is kept (markers removed) only when remotes are configured, and a
-    {{#heavy}}...{{/heavy}} block only when heavy_groups is."""
-    for block, on in (("remotes", bool(cfg.get("remotes"))), ("heavy", bool(cfg.get("heavy_groups")))):
+    {{#heavy}}...{{/heavy}} block only when heavy_groups is. {{#lanes_gpt}} / {{#lanes_claude}} blocks follow
+    lane_default ("gpt" when unset)."""
+    claude_first = cfg.get("lane_default", "gpt") == "claude"
+    for block, on in (("remotes", bool(cfg.get("remotes"))), ("heavy", bool(cfg.get("heavy_groups"))),
+                      ("lanes_gpt", not claude_first), ("lanes_claude", claude_first)):
         if on:
             text = text.replace("{{#%s}}" % block, "").replace("{{/%s}}\n" % block, "").replace("{{/%s}}" % block, "")
         else:
